@@ -15,6 +15,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Find Android project
+        run: |
+          echo "Searching for Gradle project..."
+          find . -name settings.gradle.kts -o -name settings.gradle
+
+          PROJECT_FILE=$(find . -name settings.gradle.kts -o -name settings.gradle | head -n 1)
+
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "Gradle settings file not found!"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          echo "Project found: $PROJECT_DIR"
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -26,14 +42,13 @@ jobs:
         with:
           gradle-version: 8.9
 
-      - name: Generate Gradle Wrapper
-        run: gradle wrapper --gradle-version 8.9
-
       - name: Build APK
-        run: gradle assembleDebug
+        run: |
+          cd "$PROJECT_DIR"
+          gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: FamilyGuard-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
