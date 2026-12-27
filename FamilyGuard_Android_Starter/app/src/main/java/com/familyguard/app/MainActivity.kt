@@ -6,20 +6,16 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlin.random.Random
+import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import com.familyguard.app.data.FamilyGuardApi
+
+private enum class AppScreen { ROLE, AUTH, PARENT, CHILD, CHILD_SETTINGS }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,243 +24,195 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { ROLE, PARENT, CHILD, PAIR, PRO }
-
 @Composable
-fun FamilyGuardApp() {
-    var screen by remember { mutableStateOf(Screen.ROLE) }
-    var pairingCode by remember { mutableStateOf("") }
-    var enteredCode by remember { mutableStateOf("") }
+private fun FamilyGuardApp() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var screen by remember { mutableStateOf(AppScreen.ROLE) }
+    var role by remember { mutableStateOf("parent") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf("") }
+    var familyName by remember { mutableStateOf("خانواده من") }
+    var code by remember { mutableStateOf("") }
     var childName by remember { mutableStateOf("") }
-    var notice by remember { mutableStateOf("این نسخه، نمونه اولیه رابط کاربری است؛ اتصال واقعی دو گوشی هنوز راه‌اندازی نشده است.") }
+    var consent by remember { mutableStateOf(false) }
+    var connectedDeviceId by remember { mutableStateOf("") }
+    var shareLocation by remember { mutableStateOf(false) }
+    var shareUsage by remember { mutableStateOf(false) }
+    var dashboard by remember { mutableStateOf<JSONObject?>(null) }
+    var pairingCode by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("اطلاعات خانواده فقط پس از ورود و اتصال امن دریافت می‌شود.") }
+    var busy by remember { mutableStateOf(false) }
+    var registerMode by remember { mutableStateOf(false) }
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = androidx.compose.ui.graphics.Color(0xFF8FB6FF),
-            secondary = androidx.compose.ui.graphics.Color(0xFF9ADBCB),
-            background = androidx.compose.ui.graphics.Color(0xFF0D1424),
-            surface = androidx.compose.ui.graphics.Color(0xFF18243A)
-        )
-    ) {
+    fun runTask(task: suspend () -> Unit) {
+        if (busy) return
+        scope.launch {
+            busy = true
+            try { task() } catch (e: Exception) {
+                message = e.message ?: "خطای نامشخص در ارتباط با سرور"
+            } finally { busy = false }
+        }
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = androidx.compose.ui.graphics.Color(0xFF8FB6FF),
+        secondary = androidx.compose.ui.graphics.Color(0xFF9ADBCB),
+        background = androidx.compose.ui.graphics.Color(0xFF0D1424),
+        surface = androidx.compose.ui.graphics.Color(0xFF18243A)
+    )) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            when (screen) {
-                Screen.ROLE -> RoleScreen(
-                    onParent = { screen = Screen.PARENT },
-                    onChild = { screen = Screen.CHILD }
-                )
-                Screen.PARENT -> ParentScreen(
-                    code = pairingCode,
-                    notice = notice,
-                    onCreateCode = {
-                        pairingCode = Random.nextInt(100000, 999999).toString()
-                        notice = "کد نمایشی ساخته شد. برای اتصال واقعی باید سرویس امن سمت سرور اضافه شود."
-                        screen = Screen.PAIR
-                    },
-                    onOpenPro = { screen = Screen.PRO },
-                    onBack = { screen = Screen.ROLE }
-                )
-                Screen.CHILD -> ChildScreen(
-                    name = childName,
-                    onName = { childName = it },
-                    code = enteredCode,
-                    onCode = { enteredCode = it },
-                    onConnect = {
-                        notice = "درخواست اتصال ثبت نمایشی شد؛ این نسخه هنوز کد را با گوشی والدین اعتبارسنجی نمی‌کند."
-                        screen = Screen.ROLE
-                    },
-                    onBack = { screen = Screen.ROLE }
-                )
-                Screen.PAIR -> PairScreen(
-                    code = pairingCode,
-                    notice = notice,
-                    onBack = { screen = Screen.PARENT }
-                )
-                Screen.PRO -> ProScreen(onBack = { screen = Screen.PARENT })
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+                Text("FAMILY GUARD", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("مدیریت امن خانواده با اتصال واقعی به سرور", color = MaterialTheme.colorScheme.secondary)
+                Spacer(Modifier.height(20.dp))
+
+                when (screen) {
+                    AppScreen.ROLE -> {
+                        Text("نقش این گوشی را انتخاب کنید", style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = { role = "parent"; screen = AppScreen.AUTH }, modifier = Modifier.fillMaxWidth()) { Text("گوشی والدین") }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = { role = "child"; screen = AppScreen.AUTH }, modifier = Modifier.fillMaxWidth()) { Text("گوشی فرزند") }
+                        Text("برای هر گوشی یک حساب جداگانه بسازید. اتصال فرزند فقط با تأیید صریح او انجام می‌شود.", modifier = Modifier.padding(top = 16.dp))
+                    }
+                    AppScreen.AUTH -> {
+                        Text(if (role == "parent") "ورود والدین" else "ورود فرزند", style = MaterialTheme.typography.titleLarge)
+                        OutlinedTextField(email, { email = it }, label = { Text("ایمیل") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(password, { password = it }, label = { Text("رمز عبور") }, modifier = Modifier.fillMaxWidth())
+                        if (registerMode) OutlinedTextField(displayName, { displayName = it }, label = { Text("نام نمایشی") }, modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(10.dp))
+                        Button(enabled = !busy && email.contains("@") && password.length >= 6, onClick = {
+                            runTask {
+                                if (registerMode) message = FamilyGuardApi.signUp(context, email.trim(), password, displayName.ifBlank { if (role == "parent") "والد" else "فرزند" })
+                                else FamilyGuardApi.signIn(context, email.trim(), password)
+                                if (FamilyGuardApi.accessToken(context) != null) {
+                                    if (role == "parent") {
+                                        dashboard = FamilyGuardApi.dashboard(context)
+                                        screen = AppScreen.PARENT
+                                    } else screen = AppScreen.CHILD
+                                }
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "در حال ارتباط..." else if (registerMode) "ثبت‌نام" else "ورود") }
+                        TextButton(onClick = { registerMode = !registerMode }) { Text(if (registerMode) "قبلاً حساب ساخته‌اید؟ ورود" else "حساب ندارید؟ ثبت‌نام") }
+                        TextButton(onClick = { screen = AppScreen.ROLE }) { Text("بازگشت") }
+                    }
+                    AppScreen.PARENT -> {
+                        Text("پنل والدین", style = MaterialTheme.typography.titleLarge)
+                        val families = dashboard?.optJSONArray("families")
+                        val devices = dashboard?.optJSONArray("devices")
+                        if (families == null || families.length() == 0) {
+                            Text("برای شروع، خانواده خود را ایجاد کنید.")
+                            OutlinedTextField(familyName, { familyName = it }, label = { Text("نام خانواده") }, modifier = Modifier.fillMaxWidth())
+                            Button(enabled = !busy, onClick = {
+                                runTask {
+                                    FamilyGuardApi.createFamily(context, familyName, displayName.ifBlank { "والد" })
+                                    dashboard = FamilyGuardApi.dashboard(context)
+                                    message = "خانواده با موفقیت روی سرور ساخته شد."
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("ایجاد خانواده در سرور") }
+                        } else {
+                            val family = families.getJSONObject(0)
+                            val familyId = family.optString("id")
+                            Text("خانواده: ${family.optString("name")}", fontWeight = FontWeight.Bold)
+                            Text("اشتراک: ${family.optString("subscription_status")} | طرح: ${family.optString("plan")}")
+                            Button(enabled = !busy, onClick = {
+                                runTask {
+                                    val result = FamilyGuardApi.createPairingCode(context, familyId)
+                                    pairingCode = result.optString("code")
+                                    message = "کد اتصال ۱۰ دقیقه اعتبار دارد و فقط یک بار قابل استفاده است."
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("ساخت کد اتصال فرزند") }
+                            if (pairingCode.isNotBlank()) {
+                                Text("کد اتصال: $pairingCode", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                                Text("این کد را فقط در گوشی فرزند وارد کنید.")
+                            }
+                            Text("دستگاه‌های متصل", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 18.dp))
+                            if (devices == null || devices.length() == 0) Text("هنوز دستگاهی متصل نشده است.")
+                            else for (i in 0 until devices.length()) {
+                                val device = devices.getJSONObject(i)
+                                if (device.isNull("revoked_at")) {
+                                    Card(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                                        Column(Modifier.padding(12.dp)) {
+                                            Text(device.optString("device_name"), fontWeight = FontWeight.Bold)
+                                            Text("مکان: ${if (device.optBoolean("location_sharing_enabled")) "فعال" else "غیرفعال"} | گزارش استفاده: ${if (device.optBoolean("usage_sharing_enabled")) "فعال" else "غیرفعال"}")
+                                            TextButton(onClick = { runTask { FamilyGuardApi.revokeDevice(context, device.optString("id")); dashboard = FamilyGuardApi.dashboard(context); message = "اتصال دستگاه لغو شد." } }) { Text("لغو اتصال") }
+                                        }
+                                    }
+                                }
+                            }
+                            val locations = dashboard?.optJSONArray("locations")
+                            Text("آخرین موقعیت‌های ثبت‌شده", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp))
+                            if (locations == null || locations.length() == 0) Text("هنوز موقعیتی ارسال نشده؛ اشتراک‌گذاری مکان به رضایت فرزند و مجوز مکان نیاز دارد.")
+                            else {
+                                val latest = locations.getJSONObject(0)
+                                Text("عرض جغرافیایی: ${latest.optDouble("latitude")} | طول جغرافیایی: ${latest.optDouble("longitude")}")
+                                Text("زمان ثبت: ${latest.optString("recorded_at")}")
+                            }
+                            val usage = dashboard?.optJSONArray("usage_summaries")
+                            Text("گزارش استفاده", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp))
+                            if (usage == null || usage.length() == 0) Text("هنوز گزارشی ارسال نشده است.")
+                            else {
+                                val latestUsage = usage.getJSONObject(0)
+                                Text("${latestUsage.optString("app_label")}: ${latestUsage.optInt("duration_seconds") / 60} دقیقه")
+                            }
+                            val notifications = dashboard?.optJSONArray("notifications")
+                            Text("اعلان‌ها", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp))
+                            if (notifications == null || notifications.length() == 0) Text("اعلان جدیدی وجود ندارد.")
+                            else for (i in 0 until minOf(notifications.length(), 5)) {
+                                val notification = notifications.getJSONObject(i)
+                                Text("• ${notification.optString("title")}: ${notification.optString("body")}")
+                            }
+                            Button(enabled = !busy, onClick = { runTask { dashboard = FamilyGuardApi.dashboard(context); message = "اطلاعات از سرور به‌روزرسانی شد." } }, modifier = Modifier.fillMaxWidth()) { Text("به‌روزرسانی اطلاعات") }
+                        }
+                        TextButton(onClick = { FamilyGuardApi.signOut(context); dashboard = null; pairingCode = ""; screen = AppScreen.ROLE }) { Text("خروج از حساب") }
+                    }
+                    AppScreen.CHILD -> {
+                        Text("اتصال گوشی فرزند", style = MaterialTheme.typography.titleLarge)
+                        Text("برای اتصال باید حساب فرزند وارد شده باشد و خود کاربر رضایت دهد.")
+                        OutlinedTextField(childName, { childName = it }, label = { Text("نام نمایشی فرزند") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(code, { code = it.filter(Char::isDigit).take(6) }, label = { Text("کد ۶ رقمی والدین") }, modifier = Modifier.fillMaxWidth())
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(checked = consent, onCheckedChange = { consent = it })
+                            Text("اطلاع دارم و با اتصال این دستگاه موافقم.")
+                        }
+                        Button(enabled = !busy && code.length == 6 && childName.isNotBlank() && consent, onClick = {
+                            runTask {
+                                val result = FamilyGuardApi.redeemPairingCode(context, code, childName, consent)
+                                connectedDeviceId = result.getJSONObject("device").optString("id")
+                                message = "اتصال انجام شد. اشتراک‌گذاری مکان و گزارش استفاده جداگانه و اختیاری است."
+                                screen = AppScreen.CHILD_SETTINGS
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("تأیید و اتصال به خانواده") }
+                        TextButton(onClick = { FamilyGuardApi.signOut(context); screen = AppScreen.ROLE }) { Text("خروج") }
+                    }
+                    AppScreen.CHILD_SETTINGS -> {
+                        Text("تنظیمات حریم خصوصی دستگاه", style = MaterialTheme.typography.titleLarge)
+                        Text("اتصال انجام شده است. هر نوع اشتراک‌گذاری اختیاری است و به‌صورت پیش‌فرض خاموش می‌ماند.")
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(checked = shareLocation, onCheckedChange = { shareLocation = it })
+                            Text("اجازه اشتراک‌گذاری موقعیت مکانی")
+                        }
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(checked = shareUsage, onCheckedChange = { shareUsage = it })
+                            Text("اجازه اشتراک‌گذاری خلاصه زمان استفاده از برنامه‌ها")
+                        }
+                        Button(enabled = !busy, onClick = {
+                            runTask {
+                                FamilyGuardApi.setSharing(context, connectedDeviceId, shareLocation, shareUsage)
+                                message = "تنظیمات حریم خصوصی در سرور ذخیره شد."
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("ذخیره تنظیمات") }
+                        Text("هر زمان بخواهید می‌توانید هر دو گزینه را خاموش کنید. محتوای پیام‌ها، رمزها و متن تایپ‌شده جمع‌آوری نمی‌شود.")
+                        TextButton(onClick = { FamilyGuardApi.signOut(context); screen = AppScreen.ROLE }) { Text("خروج از حساب") }
+                    }
+                }
+                if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 18.dp))
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                Spacer(Modifier.height(20.dp))
+                Text("نسخه توسعه‌ای متصل به Supabase", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             }
         }
-    }
-}
-
-@Composable
-private fun RoleScreen(onParent: () -> Unit, onChild: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(Icons.Default.Shield, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
-        Spacer(Modifier.height(14.dp))
-        Text("FAMILY GUARD", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text("مدیریت هوشمند خانواده", color = MaterialTheme.colorScheme.secondary)
-        Spacer(Modifier.height(34.dp))
-        Text("نقش این گوشی را انتخاب کنید", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(18.dp))
-        RoleCard("گوشی والدین", "مدیریت تنظیمات و مشاهده وضعیت اتصال", Icons.Default.FamilyRestroom, onParent)
-        Spacer(Modifier.height(12.dp))
-        RoleCard("گوشی فرزند", "اتصال شفاف و مشاهده مجوزهای فعال", Icons.Default.ChildCare, onChild)
-        Spacer(Modifier.height(24.dp))
-        Text("نسخه آزمایشی 0.1.0", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-    }
-}
-
-@Composable
-private fun RoleCard(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp))
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-            }
-            Icon(Icons.Default.ArrowBackIosNew, null)
-        }
-    }
-}
-
-@Composable
-private fun ParentScreen(code: String, notice: String, onCreateCode: () -> Unit, onOpenPro: () -> Unit, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowForward, contentDescription = "بازگشت") }
-            Column(Modifier.weight(1f)) {
-                Text("Family Guard", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("پنل والدین", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-            }
-            FilledTonalButton(onClick = onCreateCode) {
-                Icon(Icons.Default.PersonAdd, null)
-                Spacer(Modifier.width(5.dp))
-                Text("افزودن فرزند")
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-        Text("وضعیت خانواده", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(12.dp))
-        InfoCard("وضعیت اتصال", "هنوز گوشی فرزند متصل نشده", Icons.Default.LinkOff)
-        InfoCard("موقعیت مکانی", "پس از اتصال و تأیید مجوز قابل نمایش است", Icons.Default.LocationOn)
-        InfoCard("گزارش استفاده", "پس از اتصال و فعال‌سازی مجوز Usage Access", Icons.Default.QueryStats)
-        InfoCard("زمان‌بندی", "تنظیم محدودیت زمانی در مرحله بعد", Icons.Default.Schedule)
-        Spacer(Modifier.height(14.dp))
-        Button(onClick = onCreateCode, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.QrCode, null)
-            Spacer(Modifier.width(8.dp))
-            Text("ساخت کد اتصال فرزند")
-        }
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(onClick = onOpenPro, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.WorkspacePremium, null)
-            Spacer(Modifier.width(8.dp))
-            Text("مشاهده امکانات Family Guard PRO")
-        }
-        if (code.isNotBlank()) Text("کد فعلی: $code", modifier = Modifier.align(Alignment.CenterHorizontally).padding(12.dp), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(notice, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
-    }
-}
-
-@Composable
-private fun ChildScreen(
-    name: String, onName: (String) -> Unit,
-    code: String, onCode: (String) -> Unit,
-    onConnect: () -> Unit, onBack: () -> Unit
-) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        TopLine("راه‌اندازی گوشی فرزند", onBack)
-        Spacer(Modifier.height(18.dp))
-        Text("اتصال با اطلاع و تأیید شما انجام می‌شود.", color = MaterialTheme.colorScheme.secondary)
-        Spacer(Modifier.height(18.dp))
-        OutlinedTextField(value = name, onValueChange = onName, label = { Text("نام نمایشی") }, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = code, onValueChange = onCode,
-            label = { Text("کد اتصال والدین") }, modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-        )
-        Spacer(Modifier.height(18.dp))
-        Button(onClick = onConnect, enabled = name.isNotBlank() && code.length == 6, modifier = Modifier.fillMaxWidth()) {
-            Text("ارسال درخواست اتصال")
-        }
-        Text("در نسخه نهایی، پیش از فعال‌شدن هر قابلیت، نوع داده و مجوز موردنیاز نمایش داده می‌شود.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 18.dp))
-    }
-}
-
-@Composable
-private fun PairScreen(code: String, notice: String, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        TopLine("کد اتصال", onBack)
-        Spacer(Modifier.height(28.dp))
-        Icon(Icons.Default.QrCode2, null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
-        Text("کد نمایشی اتصال", fontSize = 18.sp)
-        Text(code, fontSize = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
-        Text(notice, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-        Spacer(Modifier.height(18.dp))
-        Text("برای اتصال واقعی، کد باید از طریق سرور امن ایجاد، منقضی و فقط یک‌بار مصرف شود.", textAlign = TextAlign.Center, fontSize = 12.sp)
-    }
-}
-
-
-@Composable
-private fun ProScreen(onBack: () -> Unit) {
-    var selected by remember { mutableStateOf("monthly") }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        TopLine("اشتراک Family Guard", onBack)
-        Spacer(Modifier.height(16.dp))
-        Card(shape = RoundedCornerShape(22.dp)) {
-            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.WorkspacePremium, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
-                Text("۱۰ روز آزمایش رایگان PRO", fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text("پس از پایان دوره، پیشنهاد خرید نمایش داده می‌شود و نسخه رایگان قابل استفاده می‌ماند.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, fontSize = 13.sp)
-            }
-        }
-        Spacer(Modifier.height(18.dp))
-        Text("امکانات نسخه PRO", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        listOf(
-            "گزارش‌های تحلیلی پیشرفته",
-            "تاریخچه طولانی‌تر موقعیت مکانی",
-            "مدیریت چند فرزند",
-            "برنامه‌ریزی پیشرفته زمان استفاده",
-            "گزارش‌های هفتگی و ماهانه"
-        ).forEach { item ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.secondary)
-                Spacer(Modifier.width(10.dp))
-                Text(item)
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Text("انتخاب نوع اشتراک", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilterChip(selected = selected == "monthly", onClick = { selected = "monthly" }, label = { Text("ماهانه") })
-            FilterChip(selected = selected == "yearly", onClick = { selected = "yearly" }, label = { Text("سالانه با تخفیف") })
-        }
-        Text(
-            if (selected == "monthly") "طرح انتخاب‌شده: اشتراک ماهانه" else "طرح انتخاب‌شده: اشتراک سالانه با تخفیف",
-            color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold
-        )
-        Spacer(Modifier.height(12.dp))
-        Text("خرید و پرداخت آنلاین در این نسخه فعال نیست؛ برای راه‌اندازی فروش واقعی باید درگاه پرداخت و اعتبارسنجی اشتراک سمت سرور اضافه شود.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-    }
-}
-
-@Composable
-private fun InfoCard(title: String, detail: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Card(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(16.dp)) {
-        Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text(title, fontWeight = FontWeight.Bold)
-                Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-            }
-        }
-    }
-}
-
-@Composable
-private fun TopLine(title: String, onBack: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(Icons.Default.ArrowForward, contentDescription = "بازگشت") }
-        Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
     }
 }

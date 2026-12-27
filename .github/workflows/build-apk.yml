@@ -1,6 +1,12 @@
 name: Build FamilyGuard APK
 
 on:
+  push:
+    branches:
+      - feature/supabase-family-core
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -18,20 +24,15 @@ jobs:
         shell: bash
         run: |
           echo "Searching for Android project..."
-
           PROJECT_FILE=$(find . \
             \( -name settings.gradle.kts -o -name settings.gradle \) \
             -print -quit)
-
           if [ -z "$PROJECT_FILE" ]; then
             echo "ERROR: Gradle settings file not found!"
             exit 1
           fi
-
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
-
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
           echo "Project found: $PROJECT_DIR"
           ls -la "$PROJECT_DIR"
 
@@ -47,6 +48,9 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build APK
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           cd "$PROJECT_DIR"
           gradle assembleDebug --stacktrace
