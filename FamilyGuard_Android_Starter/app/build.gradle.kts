@@ -64,5 +64,10 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:realtime-kt")
     implementation("io.ktor:ktor-client-android:3.4.0")
 
+    // Keep transitive AndroidX/Kermit versions compatible with AGP 8.7.3 / compileSdk 35.
+    implementation("androidx.browser:browser:1.8.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("co.touchlab:kermit:2.0.4")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
