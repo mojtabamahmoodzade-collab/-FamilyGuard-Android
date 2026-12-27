@@ -1,26 +1,62 @@
+name: Build FamilyGuard APK
 
-3s
-Run gradle wrapper --gradle-version 8.9
-Starting a Gradle Daemon (subsequent builds will be faster)
+on:
+  workflow_dispatch:
 
-FAILURE: Build failed with an exception.
+permissions:
+  contents: read
 
-* What went wrong:
-Directory '/home/runner/work/-FamilyGuard-Android/-FamilyGuard-Android' does not contain a Gradle build.
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-A Gradle build's root directory should contain one of the possible settings files: settings.gradle, settings.gradle.kts, settings.gradle.dcl.It may also contain one of the possible build files: build.gradle, build.gradle.kts, build.gradle.dcl.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-To create a new Gradle build in this directory run 'gradle init'
+      - name: Find Android project
+        shell: bash
+        run: |
+          echo "Searching for Android project..."
 
-For more information about the 'init' task, please refer to https://docs.gradle.org/8.9/userguide/build_init_plugin.html in the Gradle documentation.
+          PROJECT_FILE=$(find . \
+            \( -name settings.gradle.kts -o -name settings.gradle \) \
+            -print -quit)
 
-For more details on creating a Gradle build, please refer to https://docs.gradle.org/8.9/userguide/tutorial_using_tasks.html in the Gradle documentation.
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "ERROR: Gradle settings file not found!"
+            exit 1
+          fi
 
-* Try:
-> Run gradle init to create a new Gradle build in this directory.
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Get more help at https://help.gradle.org.
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
 
-BUILD FAILED in 2s
-Error: Process completed with exit code 1.
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+          echo "Project found: $PROJECT_DIR"
+          ls -la "$PROJECT_DIR"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FamilyGuard-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+
+
