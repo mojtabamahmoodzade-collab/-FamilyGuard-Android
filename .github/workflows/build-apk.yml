@@ -1,4 +1,5 @@
 
+
 name: Build FamilyGuard APK
 
 on:
@@ -17,19 +18,19 @@ jobs:
 
       - name: Find Android project
         run: |
-          echo "Searching for Gradle project..."
-          find . -name settings.gradle.kts -o -name settings.gradle
+          echo "Searching for project..."
+          find . -type f \( -name "settings.gradle.kts" -o -name "settings.gradle" \)
 
-          PROJECT_FILE=$(find . -name settings.gradle.kts -o -name settings.gradle | head -n 1)
+          PROJECT_FILE=$(find . -type f \( -name "settings.gradle.kts" -o -name "settings.gradle" \) | head -n 1)
 
           if [ -z "$PROJECT_FILE" ]; then
-            echo "Gradle settings file not found!"
+            echo "ERROR: Gradle project not found"
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
-          echo "Project found: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found project in: $PROJECT_DIR"
 
       - name: Setup Java
         uses: actions/setup-java@v4
