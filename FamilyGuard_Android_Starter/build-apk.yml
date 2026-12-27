@@ -1,39 +1,26 @@
 
-name: Build FamilyGuard APK
+3s
+Run gradle wrapper --gradle-version 8.9
+Starting a Gradle Daemon (subsequent builds will be faster)
 
-on:
-  workflow_dispatch:
+FAILURE: Build failed with an exception.
 
-permissions:
-  contents: read
+* What went wrong:
+Directory '/home/runner/work/-FamilyGuard-Android/-FamilyGuard-Android' does not contain a Gradle build.
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
+A Gradle build's root directory should contain one of the possible settings files: settings.gradle, settings.gradle.kts, settings.gradle.dcl.It may also contain one of the possible build files: build.gradle, build.gradle.kts, build.gradle.dcl.
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+To create a new Gradle build in this directory run 'gradle init'
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
+For more information about the 'init' task, please refer to https://docs.gradle.org/8.9/userguide/build_init_plugin.html in the Gradle documentation.
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.9
+For more details on creating a Gradle build, please refer to https://docs.gradle.org/8.9/userguide/tutorial_using_tasks.html in the Gradle documentation.
 
-      - name: Generate Gradle Wrapper
-        run: gradle wrapper --gradle-version 8.9
+* Try:
+> Run gradle init to create a new Gradle build in this directory.
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Get more help at https://help.gradle.org.
 
-      - name: Build APK
-        run: gradle assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: FamilyGuard-APK
-          path: app/build/outputs/apk/debug/*.apk
+BUILD FAILED in 2s
+Error: Process completed with exit code 1.
