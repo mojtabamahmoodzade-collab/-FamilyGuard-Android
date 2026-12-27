@@ -36,7 +36,10 @@ private fun FamilyGuardApp() {
     var familyName by remember { mutableStateOf("خانواده من") }
     var code by remember { mutableStateOf("") }
     var childName by remember { mutableStateOf("") }
-    var consent by remember { mutableStateOf(false) }\n    var connectedDeviceId by remember { mutableStateOf("") }\n    var shareLocation by remember { mutableStateOf(false) }\n    var shareUsage by remember { mutableStateOf(false) }
+    var consent by remember { mutableStateOf(false) }
+    var connectedDeviceId by remember { mutableStateOf("") }
+    var shareLocation by remember { mutableStateOf(false) }
+    var shareUsage by remember { mutableStateOf(false) }
     var dashboard by remember { mutableStateOf<JSONObject?>(null) }
     var pairingCode by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("اطلاعات خانواده فقط پس از ورود و اتصال امن دریافت می‌شود.") }
