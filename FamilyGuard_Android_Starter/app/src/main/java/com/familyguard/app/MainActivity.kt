@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import com.familyguard.app.data.FamilyGuardApi
 
-private enum class AppScreen { ROLE, AUTH, PARENT, CHILD }
+private enum class AppScreen { ROLE, AUTH, PARENT, CHILD, CHILD_SETTINGS }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,7 +36,7 @@ private fun FamilyGuardApp() {
     var familyName by remember { mutableStateOf("خانواده من") }
     var code by remember { mutableStateOf("") }
     var childName by remember { mutableStateOf("") }
-    var consent by remember { mutableStateOf(false) }
+    var consent by remember { mutableStateOf(false) }\n    var connectedDeviceId by remember { mutableStateOf("") }\n    var shareLocation by remember { mutableStateOf(false) }\n    var shareUsage by remember { mutableStateOf(false) }
     var dashboard by remember { mutableStateOf<JSONObject?>(null) }
     var pairingCode by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("اطلاعات خانواده فقط پس از ورود و اتصال امن دریافت می‌شود.") }
@@ -154,13 +154,33 @@ private fun FamilyGuardApp() {
                         }
                         Button(enabled = !busy && code.length == 6 && childName.isNotBlank() && consent, onClick = {
                             runTask {
-                                FamilyGuardApi.redeemPairingCode(context, code, childName, consent)
-                                message = "گوشی با موفقیت به خانواده متصل شد."
-                                screen = AppScreen.ROLE
-                                FamilyGuardApi.signOut(context)
+                                val result = FamilyGuardApi.redeemPairingCode(context, code, childName, consent)
+                                connectedDeviceId = result.getJSONObject("device").optString("id")
+                                message = "اتصال انجام شد. اشتراک‌گذاری مکان و گزارش استفاده جداگانه و اختیاری است."
+                                screen = AppScreen.CHILD_SETTINGS
                             }
                         }, modifier = Modifier.fillMaxWidth()) { Text("تأیید و اتصال به خانواده") }
                         TextButton(onClick = { FamilyGuardApi.signOut(context); screen = AppScreen.ROLE }) { Text("خروج") }
+                    }
+                    AppScreen.CHILD_SETTINGS -> {
+                        Text("تنظیمات حریم خصوصی دستگاه", style = MaterialTheme.typography.titleLarge)
+                        Text("اتصال انجام شده است. هر نوع اشتراک‌گذاری اختیاری است و به‌صورت پیش‌فرض خاموش می‌ماند.")
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(checked = shareLocation, onCheckedChange = { shareLocation = it })
+                            Text("اجازه اشتراک‌گذاری موقعیت مکانی")
+                        }
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(checked = shareUsage, onCheckedChange = { shareUsage = it })
+                            Text("اجازه اشتراک‌گذاری خلاصه زمان استفاده از برنامه‌ها")
+                        }
+                        Button(enabled = !busy, onClick = {
+                            runTask {
+                                FamilyGuardApi.setSharing(context, connectedDeviceId, shareLocation, shareUsage)
+                                message = "تنظیمات حریم خصوصی در سرور ذخیره شد."
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("ذخیره تنظیمات") }
+                        Text("هر زمان بخواهید می‌توانید هر دو گزینه را خاموش کنید. محتوای پیام‌ها، رمزها و متن تایپ‌شده جمع‌آوری نمی‌شود.")
+                        TextButton(onClick = { FamilyGuardApi.signOut(context); screen = AppScreen.ROLE }) { Text("خروج از حساب") }
                     }
                 }
                 if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 18.dp))
