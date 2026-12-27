@@ -49,6 +49,13 @@ android {
 }
 
 dependencies {
+    constraints {
+        implementation("androidx.browser:browser:1.8.0") {
+            version { strictly("1.8.0") }
+            because("Android Gradle Plugin 8.7.3 supports compileSdk 35; browser 1.9.0 requires AGP 8.9.1 and compileSdk 36")
+        }
+    }
+
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation(platform("io.github.jan-tennert.supabase:bom:3.5.0"))
 
