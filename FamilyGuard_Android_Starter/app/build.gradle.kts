@@ -50,7 +50,7 @@ android {
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-    implementation(platform("io.github.jan-tennert.supabase:bom:3.9.0"))
+    implementation(platform("io.github.jan-tennert.supabase:bom:3.5.0"))
 
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.compose.ui:ui")
@@ -62,12 +62,8 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:auth-kt")
     implementation("io.github.jan-tennert.supabase:postgrest-kt")
     implementation("io.github.jan-tennert.supabase:realtime-kt")
-    implementation("io.ktor:ktor-client-android:3.4.0")
+    implementation("io.ktor:ktor-client-android:3.0.3")
 
-    // Keep transitive AndroidX/Kermit versions compatible with AGP 8.7.3 / compileSdk 35.
-    implementation("androidx.browser:browser:1.8.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("co.touchlab:kermit:2.0.4")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
