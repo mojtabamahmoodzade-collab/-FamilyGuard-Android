@@ -139,6 +139,28 @@ private fun FamilyGuardApp() {
                                     }
                                 }
                             }
+                            val locations = dashboard?.optJSONArray("locations")
+                            Text("آخرین موقعیت‌های ثبت‌شده", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp))
+                            if (locations == null || locations.length() == 0) Text("هنوز موقعیتی ارسال نشده؛ اشتراک‌گذاری مکان به رضایت فرزند و مجوز مکان نیاز دارد.")
+                            else {
+                                val latest = locations.getJSONObject(0)
+                                Text("عرض جغرافیایی: ${latest.optDouble("latitude")} | طول جغرافیایی: ${latest.optDouble("longitude")}")
+                                Text("زمان ثبت: ${latest.optString("recorded_at")}")
+                            }
+                            val usage = dashboard?.optJSONArray("usage_summaries")
+                            Text("گزارش استفاده", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp))
+                            if (usage == null || usage.length() == 0) Text("هنوز گزارشی ارسال نشده است.")
+                            else {
+                                val latestUsage = usage.getJSONObject(0)
+                                Text("${latestUsage.optString("app_label")}: ${latestUsage.optInt("duration_seconds") / 60} دقیقه")
+                            }
+                            val notifications = dashboard?.optJSONArray("notifications")
+                            Text("اعلان‌ها", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp))
+                            if (notifications == null || notifications.length() == 0) Text("اعلان جدیدی وجود ندارد.")
+                            else for (i in 0 until minOf(notifications.length(), 5)) {
+                                val notification = notifications.getJSONObject(i)
+                                Text("• ${notification.optString("title")}: ${notification.optString("body")}")
+                            }
                             Button(enabled = !busy, onClick = { runTask { dashboard = FamilyGuardApi.dashboard(context); message = "اطلاعات از سرور به‌روزرسانی شد." } }, modifier = Modifier.fillMaxWidth()) { Text("به‌روزرسانی اطلاعات") }
                         }
                         TextButton(onClick = { FamilyGuardApi.signOut(context); dashboard = null; pairingCode = ""; screen = AppScreen.ROLE }) { Text("خروج از حساب") }
