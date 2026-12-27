@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
       const now = new Date();
       const trialEnd = new Date(now.getTime() + 10 * 86400000).toISOString();
       const { data: family, error: familyError } = await admin.from("family_groups")
-        .insert({ name, created_by: user.id, plan: "pro", trial_started_at: now.toISOString(), trial_ends_at: trialEnd, subscription_status: "trialing" })
+        .insert({ name, created_by: user.id, plan: "pro", trial_started_at: now.toISOString(), trial_ends_at: trialEnd, subscription_status: "trial" })
         .select("id,name,plan,trial_started_at,trial_ends_at,subscription_status").single();
       if (familyError) throw familyError;
       const { error: memberError } = await admin.from("family_members")
