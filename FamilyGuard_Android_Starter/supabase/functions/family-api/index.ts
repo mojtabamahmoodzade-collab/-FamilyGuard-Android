@@ -64,16 +64,20 @@ Deno.serve(async (req: Request) => {
         .select("id,family_id,role,display_name").eq("user_id", user.id);
       if (error) throw error;
       const familyIds = (memberships ?? []).map((m) => m.family_id);
-      if (!familyIds.length) return reply(200, { memberships: [], devices: [], schedules: [], notifications: [], subscriptions: [] });
-      const [families, devices, schedules, notifications, subscriptions] = await Promise.all([
+      if (!familyIds.length) return reply(200, { memberships: [], families: [], devices: [], schedules: [], notifications: [], subscriptions: [], locations: [], usage_summaries: [] });
+      await admin.from("family_groups").update({ plan: "free", subscription_status: "expired" })
+        .in("id", familyIds).eq("subscription_status", "trial").lt("trial_ends_at", new Date().toISOString());
+      const [families, devices, schedules, notifications, subscriptions, locations, usage] = await Promise.all([
         admin.from("family_groups").select("id,name,plan,trial_started_at,trial_ends_at,subscription_status").in("id", familyIds),
         admin.from("child_devices").select("id,family_id,member_id,device_name,platform,last_seen_at,location_sharing_enabled,usage_sharing_enabled,consented_at,revoked_at").in("family_id", familyIds),
         admin.from("family_schedules").select("*").in("family_id", familyIds).order("created_at", { ascending: false }),
         admin.from("family_notifications").select("*").in("family_id", familyIds).eq("recipient_user_id", user.id).order("created_at", { ascending: false }).limit(50),
         admin.from("family_subscriptions").select("*").in("family_id", familyIds),
+        admin.from("location_points").select("*").in("family_id", familyIds).order("recorded_at", { ascending: false }).limit(100),
+        admin.from("usage_summaries").select("*").in("family_id", familyIds).order("period_start", { ascending: false }).limit(500),
       ]);
-      for (const result of [families, devices, schedules, notifications, subscriptions]) if (result.error) throw result.error;
-      return reply(200, { memberships, families: families.data, devices: devices.data, schedules: schedules.data, notifications: notifications.data, subscriptions: subscriptions.data });
+      for (const result of [families, devices, schedules, notifications, subscriptions, locations, usage]) if (result.error) throw result.error;
+      return reply(200, { memberships, families: families.data, devices: devices.data, schedules: schedules.data, notifications: notifications.data, subscriptions: subscriptions.data, locations: locations.data, usage_summaries: usage.data });
     }
 
     if (action === "create_pairing_code") {
@@ -120,6 +124,47 @@ Deno.serve(async (req: Request) => {
         body: `دستگاه ${deviceName} با تأیید کاربر متصل شد.`,
       });
       return reply(200, { device });
+    }
+
+    if (action === "upload_location") {
+      const deviceId = String(input.device_id ?? "");
+      const { data: device, error } = await admin.from("child_devices").select("id,family_id,member_id,location_sharing_enabled,revoked_at").eq("id", deviceId).maybeSingle();
+      if (error || !device || device.revoked_at) return reply(404, { error: "DEVICE_NOT_FOUND" });
+      const owner = await admin.from("family_members").select("id").eq("id", device.member_id).eq("user_id", user.id).maybeSingle();
+      if (!owner.data) return reply(403, { error: "DEVICE_OWNER_REQUIRED" });
+      if (!device.location_sharing_enabled) return reply(403, { error: "LOCATION_SHARING_NOT_ENABLED" });
+      const latitude = Number(input.latitude), longitude = Number(input.longitude);
+      if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) return reply(400, { error: "INVALID_COORDINATES" });
+      const { data, error: saveError } = await admin.from("location_points").insert({
+        family_id: device.family_id, device_id: deviceId, latitude, longitude,
+        accuracy_m: Number.isFinite(Number(input.accuracy_m)) ? Number(input.accuracy_m) : null,
+        recorded_at: input.recorded_at ?? new Date().toISOString(),
+      }).select("id,recorded_at").single();
+      if (saveError) throw saveError;
+      await admin.from("child_devices").update({ last_seen_at: new Date().toISOString() }).eq("id", deviceId);
+      return reply(200, { location: data });
+    }
+
+    if (action === "upload_usage") {
+      const deviceId = String(input.device_id ?? "");
+      const { data: device, error } = await admin.from("child_devices").select("id,family_id,member_id,usage_sharing_enabled,revoked_at").eq("id", deviceId).maybeSingle();
+      if (error || !device || device.revoked_at) return reply(404, { error: "DEVICE_NOT_FOUND" });
+      const owner = await admin.from("family_members").select("id").eq("id", device.member_id).eq("user_id", user.id).maybeSingle();
+      if (!owner.data) return reply(403, { error: "DEVICE_OWNER_REQUIRED" });
+      if (!device.usage_sharing_enabled) return reply(403, { error: "USAGE_SHARING_NOT_ENABLED" });
+      if (!Array.isArray(input.summaries) || input.summaries.length < 1 || input.summaries.length > 100) return reply(400, { error: "INVALID_USAGE_BATCH" });
+      const rows = input.summaries.map((item: any) => ({
+        family_id: device.family_id, device_id: deviceId,
+        app_package: String(item.app_package ?? "").slice(0, 180),
+        app_label: String(item.app_label ?? "برنامه").slice(0, 100),
+        duration_seconds: Math.max(0, Math.min(86400, Math.floor(Number(item.duration_seconds) || 0))),
+        period_start: item.period_start, period_end: item.period_end,
+      }));
+      if (rows.some((row: any) => !row.app_package || !row.period_start || !row.period_end)) return reply(400, { error: "INVALID_USAGE_SUMMARY" });
+      const { error: saveError } = await admin.from("usage_summaries").insert(rows);
+      if (saveError) throw saveError;
+      await admin.from("child_devices").update({ last_seen_at: new Date().toISOString() }).eq("id", deviceId);
+      return reply(200, { saved: rows.length });
     }
 
     if (action === "set_sharing") {
