@@ -81,4 +81,7 @@ object FamilyGuardApi {
             .put("child_name", childName).put("device_name", android.os.Build.MODEL).put("consent", consent))
     suspend fun revokeDevice(context: Context, deviceId: String) =
         familyAction(context, JSONObject().put("action", "revoke_device").put("device_id", deviceId))
+    suspend fun setSharing(context: Context, deviceId: String, location: Boolean, usage: Boolean) =
+        familyAction(context, JSONObject().put("action", "set_sharing").put("device_id", deviceId)
+            .put("location_enabled", location).put("usage_enabled", usage))
 }
