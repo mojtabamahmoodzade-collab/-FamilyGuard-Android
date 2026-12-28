@@ -63,21 +63,47 @@ Deno.serve(async (req: Request) => {
       const { data: memberships, error } = await admin.from("family_members")
         .select("id,family_id,role,display_name").eq("user_id", user.id);
       if (error) throw error;
-      const familyIds = (memberships ?? []).map((m) => m.family_id);
-      if (!familyIds.length) return reply(200, { memberships: [], families: [], devices: [], schedules: [], notifications: [], subscriptions: [], locations: [], usage_summaries: [] });
+      // The service-role client bypasses RLS, so every dashboard query must be
+      // scoped here. Only parent memberships receive family-wide information.
+      const parentFamilyIds = (memberships ?? [])
+        .filter((membership) => membership.role === "parent")
+        .map((membership) => membership.family_id);
+      if (!parentFamilyIds.length) {
+        return reply(200, {
+          memberships,
+          families: [],
+          devices: [],
+          schedules: [],
+          notifications: [],
+          subscriptions: [],
+          locations: [],
+          usage_summaries: [],
+        });
+      }
       await admin.from("family_groups").update({ plan: "free", subscription_status: "expired" })
-        .in("id", familyIds).eq("subscription_status", "trial").lt("trial_ends_at", new Date().toISOString());
+        .in("id", parentFamilyIds).eq("subscription_status", "trial").lt("trial_ends_at", new Date().toISOString());
       const [families, devices, schedules, notifications, subscriptions, locations, usage] = await Promise.all([
-        admin.from("family_groups").select("id,name,plan,trial_started_at,trial_ends_at,subscription_status").in("id", familyIds),
-        admin.from("child_devices").select("id,family_id,member_id,device_name,platform,last_seen_at,location_sharing_enabled,usage_sharing_enabled,consented_at,revoked_at").in("family_id", familyIds),
-        admin.from("family_schedules").select("*").in("family_id", familyIds).order("created_at", { ascending: false }),
-        admin.from("family_notifications").select("*").in("family_id", familyIds).eq("recipient_user_id", user.id).order("created_at", { ascending: false }).limit(50),
-        admin.from("family_subscriptions").select("*").in("family_id", familyIds),
-        admin.from("location_points").select("*").in("family_id", familyIds).order("recorded_at", { ascending: false }).limit(100),
-        admin.from("usage_summaries").select("*").in("family_id", familyIds).order("period_start", { ascending: false }).limit(500),
+        admin.from("family_groups").select("id,name,plan,trial_started_at,trial_ends_at,subscription_status").in("id", parentFamilyIds),
+        admin.from("child_devices").select("id,family_id,member_id,device_name,platform,last_seen_at,location_sharing_enabled,usage_sharing_enabled,consented_at,revoked_at").in("family_id", parentFamilyIds),
+        admin.from("family_schedules").select("*").in("family_id", parentFamilyIds).order("created_at", { ascending: false }),
+        admin.from("family_notifications").select("*").in("family_id", parentFamilyIds).eq("recipient_user_id", user.id).order("created_at", { ascending: false }).limit(50),
+        admin.from("family_subscriptions").select("*").in("family_id", parentFamilyIds),
+        admin.from("location_points").select("*").in("family_id", parentFamilyIds).order("recorded_at", { ascending: false }).limit(100),
+        admin.from("usage_summaries").select("*").in("family_id", parentFamilyIds).order("period_start", { ascending: false }).limit(500),
       ]);
-      for (const result of [families, devices, schedules, notifications, subscriptions, locations, usage]) if (result.error) throw result.error;
-      return reply(200, { memberships, families: families.data, devices: devices.data, schedules: schedules.data, notifications: notifications.data, subscriptions: subscriptions.data, locations: locations.data, usage_summaries: usage.data });
+      for (const result of [families, devices, schedules, notifications, subscriptions, locations, usage]) {
+        if (result.error) throw result.error;
+      }
+      return reply(200, {
+        memberships,
+        families: families.data,
+        devices: devices.data,
+        schedules: schedules.data,
+        notifications: notifications.data,
+        subscriptions: subscriptions.data,
+        locations: locations.data,
+        usage_summaries: usage.data,
+      });
     }
 
     if (action === "create_pairing_code") {
