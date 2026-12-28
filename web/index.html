@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d1424"><title>Family Guard | پیش‌نمایش وب</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
+:root{color-scheme:dark;--bg:#0d1424;--panel:#17243a;--line:#34435b;--blue:#8fb6ff;--mint:#9adbcB;--muted:#aab5c7;--red:#ff9b9b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172744 0,var(--bg) 55%);color:#f3f5fb;font-family:Vazirmatn,Tahoma,sans-serif;min-height:100vh}
+main{width:min(760px,100%);margin:auto;padding:28px 18px 56px}.brand{font-size:clamp(28px,6vw,42px);font-weight:800;letter-spacing:.5px;text-align:center;margin:12px 0 0}.tag{text-align:center;color:var(--mint);margin:2px 0 28px}
+.panel{background:#121d30;border:1px solid var(--line);border-radius:22px;padding:22px;margin:14px 0;box-shadow:0 16px 40px #0003}
+h1,h2,h3{margin:0 0 14px}h2{font-size:22px}p{line-height:1.9;color:#d4dbea}.muted{color:var(--muted);font-size:13px}
+label{display:block;margin:13px 0 6px;color:#dbe5f5;font-size:14px}input{width:100%;border:1px solid #52627c;border-radius:12px;background:#0d1728;color:#fff;padding:14px;font:inherit;outline:none}input:focus{border-color:var(--blue)}
+button{border:0;border-radius:14px;padding:13px 18px;font:600 15px Vazirmatn;cursor:pointer;background:var(--blue);color:#17213a;width:100%;margin-top:12px}button.secondary{background:transparent;color:var(--blue);border:1px solid #71819a}button.danger{background:#542d3b;color:#ffdce1}button:disabled{opacity:.55;cursor:wait}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hidden{display:none!important}.status{border-radius:12px;padding:12px 14px;background:#1a3041;color:var(--mint);margin:12px 0;line-height:1.8;white-space:pre-wrap}.status.error{background:#432832;color:#ffd5dc}.card{padding:15px;border:1px solid var(--line);border-radius:15px;margin:10px 0;background:#101a2b}.pill{display:inline-block;background:#233b58;color:#cfe0ff;padding:4px 10px;border-radius:30px;font-size:12px}.code{font-size:36px;font-weight:800;letter-spacing:7px;text-align:center;color:var(--mint);direction:ltr}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}.top button{width:auto;margin:0;padding:9px 14px}.check{display:flex;gap:10px;align-items:center;margin-top:12px}.check input{width:auto}.foot{text-align:center;color:#8f9db3;font-size:12px;margin-top:24px}
+@media(max-width:520px){main{padding:18px 14px 40px}.panel{padding:18px}.row{grid-template-columns:1fr}.brand{margin-top:24px}}
+</style></head>
+<body><main>
+<header><div class="brand">FAMILY GUARD</div><div class="tag">مدیریت امن خانواده با اتصال واقعی به سرور</div></header>
+<div id="notice" class="status hidden" role="status"></div>
+<section id="roleView" class="panel"><h2>نقش این گوشی را انتخاب کنید</h2><p>برای هر گوشی حساب جداگانه بسازید. اتصال گوشی فرزند فقط با تأیید صریح او انجام می‌شود.</p><div class="row"><button id="parentRole">گوشی والدین</button><button id="childRole" class="secondary">گوشی فرزند</button></div></section>
+<section id="authView" class="panel hidden"><h2 id="authTitle">ورود والدین</h2>
+<label for="name">نام نمایشی</label><input id="name" autocomplete="name" placeholder="نام شما">
+<label for="email">ایمیل</label><input id="email" type="email" autocomplete="email" placeholder="name@example.com">
+<label for="password">رمز عبور</label><input id="password" type="password" autocomplete="current-password" minlength="6" placeholder="حداقل ۶ نویسه">
+<button id="authSubmit">ورود</button><button id="toggleAuth" class="secondary">حساب ندارید؟ ثبت‌نام</button><button id="backRole" class="secondary">بازگشت</button>
+<p class="muted">در صورت فعال بودن تأیید ایمیل، پس از ثبت‌نام صندوق ورودی ایمیل را بررسی کنید.</p></section>
+<section id="parentView" class="panel hidden"><div class="top"><h2>پنل والدین</h2><button id="signOutParent" class="secondary">خروج</button></div>
+<div id="familyCreate"><p>برای شروع، خانواده خود را ایجاد کنید.</p><label for="familyName">نام خانواده</label><input id="familyName" value="خانواده من"><button id="createFamily">ایجاد خانواده</button></div>
+<div id="familyPanel" class="hidden"><div class="card"><span class="pill">خانواده فعال</span><h3 id="familyTitle"></h3><div id="trialInfo" class="muted"></div></div>
+<button id="makeCode">ساخت کد اتصال فرزند</button><div id="pairing" class="card hidden"><div class="muted">کد یک‌بارمصرف؛ اعتبار ۱۰ دقیقه</div><div id="pairCode" class="code"></div><div id="pairExpiry" class="muted"></div></div>
+<h3>دستگاه‌های متصل</h3><div id="devices"></div><h3>اعلان‌ها</h3><div id="notifications"></div><button id="refreshParent" class="secondary">به‌روزرسانی اطلاعات</button></div></section>
+<section id="childView" class="panel hidden"><div class="top"><h2>اتصال گوشی فرزند</h2><button id="signOutChild" class="secondary">خروج</button></div>
+<p>برای اتصال، حساب فرزند باید وارد شده باشد. کد را از والد دریافت کنید و فقط در صورت موافقت خودتان ادامه دهید.</p>
+<label for="childName">نام نمایشی</label><input id="childName" placeholder="نام فرزند">
+<label for="pairInput">کد ۶ رقمی والدین</label><input id="pairInput" inputmode="numeric" maxlength="6" placeholder="۱۲۳۴۵۶">
+<label class="check"><input id="consent" type="checkbox"> با اتصال این دستگاه موافقم و از آن اطلاع دارم.</label>
+<button id="redeem">تأیید و اتصال به خانواده</button>
+<div class="card"><strong>حریم خصوصی</strong><p class="muted">اشتراک‌گذاری مکان و گزارش استفاده جداگانه و اختیاری است و در نسخه وب هیچ پایش پس‌زمینه‌ای انجام نمی‌شود.</p></div></section>
+<div class="foot">نسخه آزمایشی وب · متصل به Supabase · برای آزمایش پیش از ساخت APK</div>
+</main>
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+const SUPABASE_URL='https://zwsudiggyfmqgtpiecep.supabase.co';
+const SUPABASE_KEY='sb_publishable_9rThvDEPLFKu76t3XiPbAQ_BXjP2IJ1';
+const supabase=createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+let role='parent',mode='login',user=null,dashboard=null;
+const views=['roleView','authView','parentView','childView'];
+function show(id){views.forEach(v=>$(v).classList.toggle('hidden',v!==id))}
+function notice(message,error=false){$('notice').textContent=message;$('notice').classList.remove('hidden','error');if(error)$('notice').classList.add('error')}
+function clearNotice(){$('notice').classList.add('hidden')}
+function busy(button,on,label){button.disabled=on;if(on){button.dataset.old=button.textContent;button.textContent=label||'در حال انجام...'}else if(button.dataset.old){button.textContent=button.dataset.old;delete button.dataset.old}}
+function errorText(e){const m=e?.message||String(e);const map={'Invalid login credentials':'ایمیل یا رمز عبور اشتباه است.','User already registered':'این ایمیل قبلاً ثبت شده است.','Email not confirmed':'ابتدا ایمیل خود را تأیید کنید.','Invalid API key':'کلید اتصال Supabase معتبر نیست.'};return map[m]||m}
+async function familyAction(payload){const {data:{session}}=await supabase.auth.getSession();if(!session)throw new Error('ابتدا وارد حساب شوید.');const {data,error}=await supabase.functions.invoke('family-api',{body:payload});if(error)throw error;if(data?.error)throw new Error(data.error);return data}
+function openAuth(r){role=r;mode='login';$('name').classList.add('hidden');$('authTitle').textContent=r==='parent'?'ورود والدین':'ورود فرزند';$('authSubmit').textContent='ورود';$('toggleAuth').textContent='حساب ندارید؟ ثبت‌نام';$('name').previousElementSibling.classList.add('hidden');show('authView');clearNotice()}
+$('parentRole').onclick=()=>openAuth('parent');$('childRole').onclick=()=>openAuth('child');$('backRole').onclick=()=>show('roleView');
+$('toggleAuth').onclick=()=>{mode=mode==='login'?'signup':'login';const s=mode==='signup';$('name').classList.toggle('hidden',!s);$('name').previousElementSibling.classList.toggle('hidden',!s);$('authTitle').textContent=(role==='parent'?'والدین':'فرزند')+(s?' · ساخت حساب':' · ورود');$('authSubmit').textContent=s?'ثبت‌نام':'ورود';$('toggleAuth').textContent=s?'قبلاً حساب ساخته‌اید؟ ورود':'حساب ندارید؟ ثبت‌نام'};
+$('authSubmit').onclick=async()=>{const btn=$('authSubmit');busy(btn,true);clearNotice();try{const email=$('email').value.trim(),password=$('password').value;if(!email||!password)throw new Error('ایمیل و رمز عبور را وارد کنید.');if(password.length<6)throw new Error('رمز عبور باید حداقل ۶ نویسه باشد.');if(mode==='signup'){const displayName=$('name').value.trim();if(!displayName)throw new Error('نام نمایشی را وارد کنید.');const {data,error}=await supabase.auth.signUp({email,password,options:{data:{display_name:displayName,requested_role:role}}});if(error)throw error;if(!data.session){notice('ثبت‌نام ارسال شد. لینک تأیید به ایمیل شما فرستاده شد. پس از تأیید، از همین صفحه وارد شوید.');return}user=data.user;await afterAuth()}else{const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;user=data.user;await afterAuth()}}catch(e){notice(errorText(e),true)}finally{busy(btn,false)}};
+async function afterAuth(){const d=await familyAction({action:'dashboard'});dashboard=d;const membership=(d.memberships||[]).find(x=>x.role===role);if(role==='parent'){show('parentView');renderParent()}else{show('childView');if(membership){notice('حساب فرزند شما قبلاً به یک خانواده متصل شده است.')}}}
+async function loadParent(){dashboard=await familyAction({action:'dashboard'});renderParent()}
+function renderParent(){const f=(dashboard?.families||[])[0];$('familyCreate').classList.toggle('hidden',!!f);$('familyPanel').classList.toggle('hidden',!f);if(!f)return;$('familyTitle').textContent=f.name;$('trialInfo').textContent='طرح: '+f.plan+' · وضعیت: '+f.subscription_status;const dev=dashboard.devices||[];$('devices').innerHTML=dev.length?dev.map(d=>'<div class="card"><strong>'+escapeHtml(d.device_name)+'</strong><p class="muted">مکان: '+(d.location_sharing_enabled?'فعال':'خاموش')+' · گزارش استفاده: '+(d.usage_sharing_enabled?'فعال':'خاموش')+'</p>'+(d.revoked_at?'اتصال لغو شده است.':'<button class="danger" data-revoke="'+d.id+'">لغو اتصال دستگاه</button>')+'</div>').join(''):'<p class="muted">هنوز دستگاهی متصل نشده است.</p>';$('notifications').innerHTML=(dashboard.notifications||[]).slice(0,8).map(n=>'<div class="card"><strong>'+escapeHtml(n.title)+'</strong><p class="muted">'+escapeHtml(n.body)+'</p></div>').join('')||'<p class="muted">اعلان جدیدی وجود ندارد.</p>'}
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('createFamily').onclick=async()=>{const b=$('createFamily');busy(b,true);try{await familyAction({action:'create_family',name:$('familyName').value.trim(),display_name:user?.user_metadata?.display_name||'والد'});await loadParent();notice('خانواده با موفقیت ایجاد شد.')}catch(e){notice(errorText(e),true)}finally{busy(b,false)}};
+$('makeCode').onclick=async()=>{const b=$('makeCode');busy(b,true);try{const f=dashboard.families[0];const r=await familyAction({action:'create_pairing_code',family_id:f.id});$('pairCode').textContent=r.code;$('pairExpiry').textContent='انقضا: '+new Date(r.expires_at).toLocaleTimeString('fa-IR');$('pairing').classList.remove('hidden');notice('کد اتصال ساخته شد؛ آن را فقط در اختیار فرزند موردنظر قرار دهید.')}catch(e){notice(errorText(e),true)}finally{busy(b,false)}};
+$('refreshParent').onclick=async()=>{try{await loadParent();notice('اطلاعات از سرور به‌روزرسانی شد.')}catch(e){notice(errorText(e),true)}};
+$('devices').onclick=async e=>{const b=e.target.closest('[data-revoke]');if(!b)return;if(!confirm('اتصال این دستگاه لغو شود؟'))return;try{await familyAction({action:'revoke_device',device_id:b.dataset.revoke});await loadParent();notice('اتصال دستگاه لغو شد.')}catch(err){notice(errorText(err),true)}};
+$('redeem').onclick=async()=>{const b=$('redeem');busy(b,true);try{const child_name=$('childName').value.trim(),code=$('pairInput').value.trim();if(!child_name||!/^\d{6}$/.test(code))throw new Error('نام و کد ۶ رقمی معتبر را وارد کنید.');if(!$('consent').checked)throw new Error('برای اتصال باید رضایت خود را تأیید کنید.');await familyAction({action:'redeem_pairing_code',code,child_name,device_name:'مرورگر وب',consent:true});notice('اتصال با موفقیت انجام شد. اشتراک‌گذاری اطلاعات جداگانه و اختیاری است.')}catch(e){notice(errorText(e),true)}finally{busy(b,false)}};
+async function signOut(){await supabase.auth.signOut();user=null;dashboard=null;show('roleView');clearNotice()}
+$('signOutParent').onclick=signOut;$('signOutChild').onclick=signOut;
+supabase.auth.onAuthStateChange((_event,session)=>{user=session?.user||null});
+const {data:{session}}=await supabase.auth.getSession();if(session){user=session.user;try{const d=await familyAction({action:'dashboard'});dashboard=d;const hasParent=(d.memberships||[]).some(x=>x.role==='parent');role=hasParent?'parent':'child';if(role==='parent'){show('parentView');renderParent()}else show('childView')}catch(e){notice(errorText(e),true);show('roleView')}}
+</script></body></html>
