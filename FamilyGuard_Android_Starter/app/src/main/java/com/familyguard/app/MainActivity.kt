@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -34,6 +35,7 @@ private enum class Screen { ROLE, PARENT, CHILD, PAIR, PRO }
 
 @Composable
 fun FamilyGuardApp() {
+    val context = LocalContext.current
     var screen by remember { mutableStateOf(Screen.ROLE) }
     val backStack = remember { mutableStateListOf<Screen>() }
     var pairingCode by remember { mutableStateOf("") }
@@ -53,7 +55,7 @@ fun FamilyGuardApp() {
             screen = backStack.removeAt(backStack.lastIndex)
         } else {
             Toast.makeText(
-                this,
+                context,
                 "شما در صفحه اصلی هستید؛ برای خروج از دکمه خانه گوشی استفاده کنید.",
                 Toast.LENGTH_SHORT
             ).show()
@@ -97,7 +99,7 @@ fun FamilyGuardApp() {
                     onConnect = {
                         notice = "اتصال انجام نشد: اعتبارسنجی کد باید از طریق سرویس امن سرور انجام شود. هیچ دستگاهی متصل نشده است."
                         Toast.makeText(
-                            this,
+                            context,
                             "اتصال سرور هنوز پیکربندی نشده است؛ گوشی متصل نشد.",
                             Toast.LENGTH_LONG
                         ).show()
