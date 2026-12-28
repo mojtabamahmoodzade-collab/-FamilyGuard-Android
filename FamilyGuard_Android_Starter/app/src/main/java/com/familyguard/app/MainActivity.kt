@@ -1,7 +1,9 @@
 package com.familyguard.app
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -33,10 +35,34 @@ private enum class Screen { ROLE, PARENT, CHILD, PAIR, PRO }
 @Composable
 fun FamilyGuardApp() {
     var screen by remember { mutableStateOf(Screen.ROLE) }
+    val backStack = remember { mutableStateListOf<Screen>() }
     var pairingCode by remember { mutableStateOf("") }
     var enteredCode by remember { mutableStateOf("") }
     var childName by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("این نسخه، نمونه اولیه رابط کاربری است؛ اتصال واقعی دو گوشی هنوز راه‌اندازی نشده است.") }
+
+    fun navigate(destination: Screen) {
+        if (destination != screen) {
+            backStack.add(screen)
+            screen = destination
+        }
+    }
+
+    fun goBack() {
+        if (backStack.isNotEmpty()) {
+            screen = backStack.removeAt(backStack.lastIndex)
+        } else {
+            Toast.makeText(
+                this,
+                "شما در صفحه اصلی هستید؛ برای خروج از دکمه خانه گوشی استفاده کنید.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    BackHandler(enabled = true) {
+        goBack()
+    }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -49,8 +75,8 @@ fun FamilyGuardApp() {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when (screen) {
                 Screen.ROLE -> RoleScreen(
-                    onParent = { screen = Screen.PARENT },
-                    onChild = { screen = Screen.CHILD }
+                    onParent = { navigate(Screen.PARENT) },
+                    onChild = { navigate(Screen.CHILD) }
                 )
                 Screen.PARENT -> ParentScreen(
                     code = pairingCode,
@@ -58,10 +84,10 @@ fun FamilyGuardApp() {
                     onCreateCode = {
                         pairingCode = Random.nextInt(100000, 999999).toString()
                         notice = "کد نمایشی ساخته شد. برای اتصال واقعی باید سرویس امن سمت سرور اضافه شود."
-                        screen = Screen.PAIR
+                        navigate(Screen.PAIR)
                     },
-                    onOpenPro = { screen = Screen.PRO },
-                    onBack = { screen = Screen.ROLE }
+                    onOpenPro = { navigate(Screen.PRO) },
+                    onBack = { goBack() }
                 )
                 Screen.CHILD -> ChildScreen(
                     name = childName,
@@ -69,15 +95,19 @@ fun FamilyGuardApp() {
                     code = enteredCode,
                     onCode = { enteredCode = it },
                     onConnect = {
-                        notice = "درخواست اتصال ثبت نمایشی شد؛ این نسخه هنوز کد را با گوشی والدین اعتبارسنجی نمی‌کند."
-                        screen = Screen.ROLE
+                        notice = "اتصال انجام نشد: اعتبارسنجی کد باید از طریق سرویس امن سرور انجام شود. هیچ دستگاهی متصل نشده است."
+                        Toast.makeText(
+                            this,
+                            "اتصال سرور هنوز پیکربندی نشده است؛ گوشی متصل نشد.",
+                            Toast.LENGTH_LONG
+                        ).show()
                     },
-                    onBack = { screen = Screen.ROLE }
+                    onBack = { goBack() }
                 )
                 Screen.PAIR -> PairScreen(
                     code = pairingCode,
                     notice = notice,
-                    onBack = { screen = Screen.PARENT }
+                    onBack = { goBack() }
                 )
                 Screen.PRO -> ProScreen(onBack = { screen = Screen.PARENT })
             }
