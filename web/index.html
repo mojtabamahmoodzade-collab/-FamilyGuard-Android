@@ -19,18 +19,18 @@
         <button class="nav-item" data-page="location"><span>⌖</span> موقعیت مکانی</button>
         <button class="nav-item" data-page="reports"><span>▤</span> گزارش‌ها</button>
       </nav>
-      <div class="sidebar-bottom"><div class="help-card"><span>✦</span><b>مرکز راهنما</b><p>راهنمای استفاده از FamilyGuard</p><button id="helpBtn">مشاهده راهنما</button></div><div class="profile-mini"><div class="avatar">م</div><div><b>مدیر خانواده</b><small>حساب آزمایشی</small></div><button id="logoutBtn" title="خروج">↪</button></div></div>
+      <div class="sidebar-bottom"><div class="help-card"><span>✦</span><b>مرکز راهنما</b><p>راهنمای استفاده از FamilyGuard</p><button id="helpBtn">مشاهده راهنما</button></div><div class="profile-mini"><div class="avatar">م</div><div><b>مدیر خانواده</b><small>پیش‌نمایش محلی</small></div><button id="logoutBtn" title="خروج">↪</button></div></div>
     </aside>
     <main class="main">
-      <header class="topbar"><button class="mobile-menu" id="menuBtn">☰</button><div class="breadcrumb">پنل مدیریت <span>/</span> <b id="pageTitle">نمای کلی</b></div><div class="top-actions"><span class="demo-pill">نسخه آزمایشی</span><button class="icon-btn" id="notifBtn" aria-label="اعلان‌ها">♧<i></i></button><div class="avatar">م</div></div></header>
+      <header class="topbar"><button class="mobile-menu" id="menuBtn">☰</button><div class="breadcrumb">پنل مدیریت <span>/</span> <b id="pageTitle">نمای کلی</b></div><div class="top-actions"><span class="demo-pill">پیش‌نمایش وب</span><button class="icon-btn" id="notifBtn" aria-label="اعلان‌ها">♧<i></i></button><div class="avatar">م</div></div></header>
       <section class="content">
         <div class="welcome-row"><div><p class="eyebrow">داشبورد خانواده</p><h1 id="welcomeTitle">روز بخیر 👋</h1><p class="muted">وضعیت خانواده را در یک نگاه بررسی کنید.</p></div><button class="primary-btn" id="addChildTop">＋ افزودن فرزند</button></div>
-        <div id="notice" class="notice"><b>ℹ️ محیط آزمایشی</b><span>اطلاعات این نسخه فقط در همین مرورگر ذخیره می‌شود و هنوز به حساب امن یا دستگاه فرزند متصل نیست.</span><button id="dismissNotice">×</button></div>
+        <div id="notice" class="notice"><b>ℹ️ محیط آزمایشی</b><span>پروفایل‌ها فقط در همین مرورگر ذخیره می‌شوند؛ حساب کاربری و اتصال دستگاه هنوز فعال نیست.</span><button id="dismissNotice">×</button></div>
         <div id="pageContent"></div>
-        <footer>FamilyGuard <span>•</span> پیش‌نمایش وب نسخه ۰.۲.۰</footer>
+        <footer>FamilyGuard <span>•</span> پیش‌نمایش وب نسخه ۰.۳.۰</footer>
       </section>
     </main>
   </div>
-  <div class="modal-backdrop" id="modal" hidden><div class="modal"><button class="modal-close" id="closeModal">×</button><h2 id="modalTitle">افزودن فرزند</h2><form id="childForm"><label>نام فرزند<input id="childName" required maxlength="40" placeholder="مثلاً آریا"></label><label>سن<input id="childAge" type="number" min="1" max="18" required placeholder="مثلاً ۱۰"></label><label>نام دستگاه (اختیاری)<input id="childDevice" maxlength="40" placeholder="گوشی فرزند"></label><div class="modal-actions"><button type="button" class="secondary-btn" id="cancelModal">انصراف</button><button class="primary-btn" type="submit">ذخیره در این مرورگر</button></div></form></div></div>
+  <div class="modal-backdrop" id="modal" hidden><div class="modal"><button class="modal-close" id="closeModal">×</button><h2 id="modalTitle">افزودن فرزند</h2><form id="childForm"><label>نام فرزند<input id="childName" required maxlength="40" placeholder="مثلاً آریا"></label><label>سن<input id="childAge" type="number" min="1" max="18" required placeholder="مثلاً ۱۰"></label><label>نام دستگاه (اختیاری)<input id="childDevice" maxlength="40" placeholder="گوشی فرزند"></label><div class="modal-actions"><button type="button" class="secondary-btn" id="cancelModal">انصراف</button><button class="primary-btn" type="submit">ذخیره پروفایل</button></div></form></div></div>
   <script src="./app.js"></script>
 </body></html>
