@@ -48,14 +48,44 @@ const supabase=createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 let role='parent',mode='login',user=null,dashboard=null;
 const views=['roleView','authView','parentView','childView'];
-function show(id){views.forEach(v=>$(v).classList.toggle('hidden',v!==id))}
+// Browser Back navigates through the app's own screens before reaching the browser.
+let viewStack=['roleView'];
+let currentView='roleView';
+let handlingPop=false;
+function renderView(id){views.forEach(v=>$(v).classList.toggle('hidden',v!==id));currentView=id}
+function show(id){
+  if(!views.includes(id)||id===currentView)return;
+  if(!handlingPop){viewStack.push(id);history.pushState({familyGuardView:id},'',location.href)}
+  renderView(id);
+}
+function goBack(){
+  if(viewStack.length>1){history.back();return}
+  notice('شما در صفحه اصلی هستید؛ برای خروج از سایت از کنترل مرورگر استفاده کنید.');
+}
+function resetNavigation(){
+  viewStack=['roleView'];currentView='roleView';handlingPop=false;
+  history.replaceState({familyGuardView:'roleView'},'',location.href);
+  history.pushState({familyGuardGuard:true},'',location.href);
+  renderView('roleView');
+}
+history.replaceState({familyGuardView:'roleView'},'',location.href);
+history.pushState({familyGuardGuard:true},'',location.href);
+window.addEventListener('popstate',()=>{
+  if(viewStack.length>1){
+    viewStack.pop();handlingPop=true;renderView(viewStack[viewStack.length-1]);handlingPop=false;
+  }else{
+    // Keep the root screen in place instead of navigating away from the web app.
+    history.pushState({familyGuardGuard:true},'',location.href);
+    renderView('roleView');
+  }
+});
 function notice(message,error=false){$('notice').textContent=message;$('notice').classList.remove('hidden','error');if(error)$('notice').classList.add('error')}
 function clearNotice(){$('notice').classList.add('hidden')}
 function busy(button,on,label){button.disabled=on;if(on){button.dataset.old=button.textContent;button.textContent=label||'در حال انجام...'}else if(button.dataset.old){button.textContent=button.dataset.old;delete button.dataset.old}}
 function errorText(e){const m=e?.message||String(e);const map={'Invalid login credentials':'ایمیل یا رمز عبور اشتباه است.','User already registered':'این ایمیل قبلاً ثبت شده است.','Email not confirmed':'ابتدا ایمیل خود را تأیید کنید.','Invalid API key':'کلید اتصال Supabase معتبر نیست.'};return map[m]||m}
 async function familyAction(payload){const {data:{session}}=await supabase.auth.getSession();if(!session)throw new Error('ابتدا وارد حساب شوید.');const {data,error}=await supabase.functions.invoke('family-api',{body:payload});if(error)throw error;if(data?.error)throw new Error(data.error);return data}
 function openAuth(r){role=r;mode='login';$('name').classList.add('hidden');$('authTitle').textContent=r==='parent'?'ورود والدین':'ورود فرزند';$('authSubmit').textContent='ورود';$('toggleAuth').textContent='حساب ندارید؟ ثبت‌نام';$('name').previousElementSibling.classList.add('hidden');show('authView');clearNotice()}
-$('parentRole').onclick=()=>openAuth('parent');$('childRole').onclick=()=>openAuth('child');$('backRole').onclick=()=>show('roleView');
+$('parentRole').onclick=()=>openAuth('parent');$('childRole').onclick=()=>openAuth('child');$('backRole').onclick=goBack;
 $('toggleAuth').onclick=()=>{mode=mode==='login'?'signup':'login';const s=mode==='signup';$('name').classList.toggle('hidden',!s);$('name').previousElementSibling.classList.toggle('hidden',!s);$('authTitle').textContent=(role==='parent'?'والدین':'فرزند')+(s?' · ساخت حساب':' · ورود');$('authSubmit').textContent=s?'ثبت‌نام':'ورود';$('toggleAuth').textContent=s?'قبلاً حساب ساخته‌اید؟ ورود':'حساب ندارید؟ ثبت‌نام'};
 $('authSubmit').onclick=async()=>{const btn=$('authSubmit');busy(btn,true);clearNotice();try{const email=$('email').value.trim(),password=$('password').value;if(!email||!password)throw new Error('ایمیل و رمز عبور را وارد کنید.');if(password.length<6)throw new Error('رمز عبور باید حداقل ۶ نویسه باشد.');if(mode==='signup'){const displayName=$('name').value.trim();if(!displayName)throw new Error('نام نمایشی را وارد کنید.');const {data,error}=await supabase.auth.signUp({email,password,options:{data:{display_name:displayName,requested_role:role}}});if(error)throw error;if(!data.session){notice('ثبت‌نام ارسال شد. لینک تأیید به ایمیل شما فرستاده شد. پس از تأیید، از همین صفحه وارد شوید.');return}user=data.user;await afterAuth()}else{const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;user=data.user;await afterAuth()}}catch(e){notice(errorText(e),true)}finally{busy(btn,false)}};
 async function afterAuth(){const d=await familyAction({action:'dashboard'});dashboard=d;const membership=(d.memberships||[]).find(x=>x.role===role);if(role==='parent'){show('parentView');renderParent()}else{show('childView');if(membership){notice('حساب فرزند شما قبلاً به یک خانواده متصل شده است.')}}}
@@ -67,7 +97,7 @@ $('makeCode').onclick=async()=>{const b=$('makeCode');busy(b,true);try{const f=d
 $('refreshParent').onclick=async()=>{try{await loadParent();notice('اطلاعات از سرور به‌روزرسانی شد.')}catch(e){notice(errorText(e),true)}};
 $('devices').onclick=async e=>{const b=e.target.closest('[data-revoke]');if(!b)return;if(!confirm('اتصال این دستگاه لغو شود؟'))return;try{await familyAction({action:'revoke_device',device_id:b.dataset.revoke});await loadParent();notice('اتصال دستگاه لغو شد.')}catch(err){notice(errorText(err),true)}};
 $('redeem').onclick=async()=>{const b=$('redeem');busy(b,true);try{const child_name=$('childName').value.trim(),code=$('pairInput').value.trim();if(!child_name||!/^\d{6}$/.test(code))throw new Error('نام و کد ۶ رقمی معتبر را وارد کنید.');if(!$('consent').checked)throw new Error('برای اتصال باید رضایت خود را تأیید کنید.');await familyAction({action:'redeem_pairing_code',code,child_name,device_name:'مرورگر وب',consent:true});notice('اتصال با موفقیت انجام شد. اشتراک‌گذاری اطلاعات جداگانه و اختیاری است.')}catch(e){notice(errorText(e),true)}finally{busy(b,false)}};
-async function signOut(){await supabase.auth.signOut();user=null;dashboard=null;show('roleView');clearNotice()}
+async function signOut(){await supabase.auth.signOut();user=null;dashboard=null;resetNavigation();clearNotice()}
 $('signOutParent').onclick=signOut;$('signOutChild').onclick=signOut;
 supabase.auth.onAuthStateChange((_event,session)=>{user=session?.user||null});
 const {data:{session}}=await supabase.auth.getSession();if(session){user=session.user;try{const d=await familyAction({action:'dashboard'});dashboard=d;const hasParent=(d.memberships||[]).some(x=>x.role==='parent');role=hasParent?'parent':'child';if(role==='parent'){show('parentView');renderParent()}else show('childView')}catch(e){notice(errorText(e),true);show('roleView')}}
